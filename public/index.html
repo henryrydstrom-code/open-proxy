@@ -39,7 +39,7 @@
 <iframe id="frame" sandbox="allow-scripts allow-forms" title="Proxied page"></iframe>
 <footer>Source code: see README. Do not use for anything illegal.</footer>
 <script>
-  var API = "__PORT_8000__", TOKEN = '';
+  var API = window.OPEN_PROXY_API || (location.protocol === "file:" ? "http://localhost:8000" : "/api"), TOKEN = '';
   var f = document.getElementById('f'), lg = document.getElementById('login'), u = document.getElementById('u'),
       st = document.getElementById('status'), fr = document.getElementById('frame'),
       home = document.getElementById('home'), js = document.getElementById('js');

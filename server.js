@@ -7,12 +7,12 @@ const crypto = require('crypto');
 
 const PORT = process.env.PORT || 8000;
 const PASSWORD = process.env.PROXY_PASSWORD;
-if (!PASSWORD) { console.error('Set PROXY_PASSWORD before starting.'); process.exit(1); }
+if (!PASSWORD) { console.error('Set PROXY_PASSWORD before starting.'); if (require.main === module) process.exit(1); }
 const RATE_LIMIT = Number(process.env.RATE_LIMIT || 120);
-const MAX_BYTES = 10 * 1024 * 1024;
+const MAX_BYTES = Number(process.env.MAX_BYTES || 4 * 1024 * 1024);
 const TIMEOUT_MS = 15000;
 const MAX_REDIRECTS = 5;
-const SECRET = crypto.randomBytes(32);
+const SECRET = crypto.createHash('sha256').update('open-proxy:' + PASSWORD).digest(); // stateless: tokens work across serverless instances
 const TOKEN_TTL = 12 * 3600 * 1000;
 
 // ---------- auth ----------
@@ -162,10 +162,11 @@ function send(res, code, type, body, extra = {}) {
   res.end(body);
 }
 const json = (res, code, o) => send(res, code, 'application/json', JSON.stringify(o));
-const readReq = req => new Promise((ok, no) => { let b = ''; req.on('data', c => { b += c; if (b.length > 1e6) { no(new Error('Body too large')); req.destroy(); } }); req.on('end', () => ok(b)); req.on('error', no); });
+const readReq = req => req.body !== undefined ? Promise.resolve(typeof req.body === 'string' ? req.body : Buffer.isBuffer(req.body) ? req.body.toString() : (req.body && Object.keys(req.body).length ? JSON.stringify(req.body) : '')) : new Promise((ok, no) => { let b = ''; req.on('data', c => { b += c; if (b.length > 1e6) { no(new Error('Body too large')); req.destroy(); } }); req.on('end', () => ok(b)); req.on('error', no); });
 
-const server = http.createServer(async (req, res) => {
+async function handler(req, res) {
   const u = new URL(req.url, 'http://localhost');
+  u.pathname = u.pathname.replace(/^\/api(?=\/|$)/, '') || '/';
   if (req.method === 'OPTIONS') return send(res, 204, 'text/plain', '');
   if (u.pathname === '/health') return send(res, 200, 'text/plain', 'ok');
   const id = clientId(req);
@@ -203,5 +204,8 @@ const server = http.createServer(async (req, res) => {
     }
     json(res, 404, { error: 'Not found' });
   } catch (e) { json(res, 502, { error: String(e.message || e) }); }
-});
-server.listen(PORT, () => console.log('Open Proxy listening on ' + PORT));
+}
+
+module.exports = handler;
+module.exports.config = { api: { bodyParser: false } };
+if (require.main === module) http.createServer(handler).listen(PORT, () => console.log('Open Proxy listening on ' + PORT));
