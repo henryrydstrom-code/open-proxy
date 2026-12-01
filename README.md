@@ -19,6 +19,6 @@ If you host this publicly, add rate limiting and authentication to prevent abuse
 
 ## Security
 - The password is read from the `PROXY_PASSWORD` environment variable and is never stored in the code.
-- Login is limited to 5 attempts per minute per client; all other requests are limited to `RATE_LIMIT` per minute (default 120).
+- Login is limited to 5 attempts per minute per client; all other requests are limited to ``RATE_LIMIT` page loads per minute (default 60) and `ASSET_RATE_LIMIT` images and styles per minute (default 1500).
 - Login tokens are signed, expire after 12 hours, and reset when the server restarts.
 - "Run scripts" is optional and best effort: fetch and XHR calls are routed through the proxy, but many complex sites still will not work.

@@ -8,9 +8,10 @@ const crypto = require('crypto');
 const PORT = process.env.PORT || 8000;
 const PASSWORD = process.env.PROXY_PASSWORD;
 if (!PASSWORD) { console.error('Set PROXY_PASSWORD before starting.'); if (require.main === module) process.exit(1); }
-const RATE_LIMIT = Number(process.env.RATE_LIMIT || 120);
+const RATE_LIMIT = Number(process.env.RATE_LIMIT || 60);          // page loads per minute per client
+const ASSET_RATE_LIMIT = Number(process.env.ASSET_RATE_LIMIT || 1500); // images/styles per minute per client
 const MAX_BYTES = Number(process.env.MAX_BYTES || 4 * 1024 * 1024);
-const TIMEOUT_MS = 15000;
+const TIMEOUT_MS = 12000;
 const MAX_REDIRECTS = 5;
 const SECRET = crypto.createHash('sha256').update('open-proxy:' + PASSWORD).digest(); // stateless: tokens work across serverless instances
 const TOKEN_TTL = 12 * 3600 * 1000;
@@ -121,6 +122,7 @@ function rewriteTag(tag, attrsStr, base, ctx, scripts) {
     } else out.push(`${name}="${esc(val)}"`);
     return m;
   });
+  if ((tag === 'img' || tag === 'iframe') && !/\bloading=/.test(attrsStr)) out.push('loading="lazy"');
   if (tag === 'form' && !hasAction) out.push(`data-paction="${esc(base)}"`);
   return out.length ? ' ' + out.join(' ') : '';
 }
@@ -178,7 +180,7 @@ async function handler(req, res) {
     }
     const t = u.searchParams.get('t');
     if (!validToken(t)) return json(res, 401, { error: 'Not logged in' });
-    if (limited('req:' + id, RATE_LIMIT)) return json(res, 429, { error: 'Rate limit reached. Slow down.' });
+    if (u.pathname === '/raw' ? limited('asset:' + id, ASSET_RATE_LIMIT) : limited('req:' + id, RATE_LIMIT)) return json(res, 429, { error: 'Rate limit reached. Slow down.' });
     const api = (u.searchParams.get('api') || '').replace(/\/$/, '');
     const target = u.searchParams.get('url');
     if (!target) return json(res, 400, { error: 'Missing url' });
@@ -199,8 +201,9 @@ async function handler(req, res) {
       const { res: up, finalUrl } = await fetchSafe(target, method, body, hdr);
       const type = up.headers.get('content-type') || 'application/octet-stream';
       const buf = await readBody(up);
-      if (/text\/css/i.test(type)) return send(res, 200, type, rewriteCss(buf.toString('utf8'), finalUrl.href, { api, t }));
-      return send(res, up.status, type, buf);
+      const cache = method === 'GET' && up.status === 200 ? { 'cache-control': 'private, max-age=3600' } : {};
+      if (/text\/css/i.test(type)) return send(res, 200, type, rewriteCss(buf.toString('utf8'), finalUrl.href, { api, t }), cache);
+      return send(res, up.status, type, buf, cache);
     }
     json(res, 404, { error: 'Not found' });
   } catch (e) { json(res, 502, { error: String(e.message || e) }); }
