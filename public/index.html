@@ -46,7 +46,7 @@
   function norm(v) { v = v.trim(); if (!v) return ''; if (!/^https?:\/\//i.test(v)) v = 'https://' + v; return v; }
   lg.addEventListener('submit', function (e) {
     e.preventDefault(); st.textContent = 'Logging in...';
-    fetch(API + '/login', { method: 'POST', body: JSON.stringify({ password: document.getElementById('pw').value }) })
+    fetch(API + '/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ password: document.getElementById('pw').value }) })
       .then(function (r) { return r.json(); }).then(function (j) {
         if (j.error) { st.textContent = j.error; return; }
         TOKEN = j.token; st.textContent = ''; lg.style.display = 'none'; f.style.display = 'flex'; u.focus();
@@ -56,7 +56,7 @@
     st.textContent = 'Loading...';
     var q = API + '/page?api=' + encodeURIComponent(API) + '&t=' + encodeURIComponent(TOKEN) + '&scripts=' + (js.checked ? 1 : 0) +
       '&method=' + (method || 'GET') + '&url=' + encodeURIComponent(url);
-    fetch(q, { method: method === 'POST' ? 'POST' : 'GET', body: method === 'POST' ? data : undefined }).then(function (r) { return r.json(); }).then(function (j) {
+    fetch(q, { method: method === 'POST' ? 'POST' : 'GET', headers: { 'content-type': 'text/plain' }, body: method === 'POST' ? data : undefined }).then(function (r) { return r.json(); }).then(function (j) {
       if (j.error) { st.textContent = 'Error: ' + j.error; return; }
       u.value = j.url; st.textContent = '';
       home.style.display = 'none'; fr.style.display = 'block';
