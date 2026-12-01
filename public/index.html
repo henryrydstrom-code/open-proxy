@@ -4,6 +4,11 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Open Proxy</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#0b4fd6">
+<link rel="icon" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <style>
   * { box-sizing:border-box; }
   body { margin:0; background:#fff; color:#0b4fd6; font-family:Arial,Helvetica,sans-serif; line-height:1.5; }
@@ -20,7 +25,7 @@
 </style>
 </head>
 <body>
-<header><strong>Open Proxy</strong><span>Open source, MIT license</span></header>
+<header><strong>Open Proxy</strong><span>Open source, MIT license <button id="install" type="button" hidden style="margin-left:10px;padding:6px 12px;background:#0b4fd6;color:#fff;border:0;border-radius:4px;cursor:pointer">Install app</button></span></header>
 <form class="bar" id="login">
   <input id="pw" type="password" placeholder="Password" autocomplete="current-password" aria-label="Password">
   <button type="submit">Log in</button>
@@ -68,6 +73,12 @@
     var d = e.data; if (!d || !d.openproxy) return;
     load(d.url, d.method, d.data);
   });
+
+  var deferred = null, ib = document.getElementById('install');
+  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); deferred = e; ib.hidden = false; });
+  ib.addEventListener('click', function () { if (!deferred) return; deferred.prompt(); deferred.userChoice.then(function () { deferred = null; ib.hidden = true; }); });
+  window.addEventListener('appinstalled', function () { ib.hidden = true; });
+  if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) navigator.serviceWorker.register('/sw.js').catch(function () {});
 </script>
 </body>
 </html>
