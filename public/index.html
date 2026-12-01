@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Open Proxy</title>
+<style>
+  * { box-sizing:border-box; }
+  body { margin:0; background:#fff; color:#0b4fd6; font-family:Arial,Helvetica,sans-serif; line-height:1.5; }
+  header { padding:14px 20px; border-bottom:1px solid #c9d8f7; display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; }
+  header a { color:#0b4fd6; }
+  .bar { display:flex; gap:8px; padding:16px 20px; }
+  .bar input { flex:1; min-width:0; padding:12px; font-size:1rem; border:2px solid #0b4fd6; border-radius:6px; color:#0b4fd6; background:#fff; }
+  .bar input::placeholder { color:#7d9de6; }
+  .bar button { padding:12px 22px; background:#0b4fd6; color:#fff; border:0; border-radius:6px; font-size:1rem; cursor:pointer; }
+  #status { padding:0 20px 8px; min-height:1.5em; }
+  #home { max-width:720px; margin:30px auto; padding:0 20px; }
+  #frame { display:none; width:100%; height:calc(100vh - 150px); border:0; border-top:1px solid #c9d8f7; background:#fff; }
+  footer { text-align:center; padding:14px; border-top:1px solid #c9d8f7; font-size:.9rem; }
+</style>
+</head>
+<body>
+<header><strong>Open Proxy</strong><span>Open source, MIT license</span></header>
+<form class="bar" id="login">
+  <input id="pw" type="password" placeholder="Password" autocomplete="current-password" aria-label="Password">
+  <button type="submit">Log in</button>
+</form>
+<form class="bar" id="f" style="display:none">
+  <input id="u" type="text" placeholder="Enter a URL, e.g. example.com" autocomplete="off" autofocus aria-label="URL">
+  <button type="submit">Go</button>
+  <label style="display:flex;align-items:center;gap:6px;white-space:nowrap"><input type="checkbox" id="js" style="width:auto"> Run scripts</label>
+</form>
+<div id="status" role="status"></div>
+<div id="home">
+  <h1>Enter a URL and browse</h1>
+  <p>Open Proxy fetches the page on the server and shows it to you, so the website sees the server instead of you.</p>
+  <p>Scripts are removed by default for safety. Tick "Run scripts" to try interactive sites; this is best effort and many sites still will not work.</p>
+</div>
+<iframe id="frame" sandbox="allow-scripts allow-forms" title="Proxied page"></iframe>
+<footer>Source code: see README. Do not use for anything illegal.</footer>
+<script>
+  var API = "__PORT_8000__", TOKEN = '';
+  var f = document.getElementById('f'), lg = document.getElementById('login'), u = document.getElementById('u'),
+      st = document.getElementById('status'), fr = document.getElementById('frame'),
+      home = document.getElementById('home'), js = document.getElementById('js');
+  function norm(v) { v = v.trim(); if (!v) return ''; if (!/^https?:\/\//i.test(v)) v = 'https://' + v; return v; }
+  lg.addEventListener('submit', function (e) {
+    e.preventDefault(); st.textContent = 'Logging in...';
+    fetch(API + '/login', { method: 'POST', body: JSON.stringify({ password: document.getElementById('pw').value }) })
+      .then(function (r) { return r.json(); }).then(function (j) {
+        if (j.error) { st.textContent = j.error; return; }
+        TOKEN = j.token; st.textContent = ''; lg.style.display = 'none'; f.style.display = 'flex'; u.focus();
+      }).catch(function (e) { st.textContent = 'Error: ' + e.message; });
+  });
+  function load(url, method, data) {
+    st.textContent = 'Loading...';
+    var q = API + '/page?api=' + encodeURIComponent(API) + '&t=' + encodeURIComponent(TOKEN) + '&scripts=' + (js.checked ? 1 : 0) +
+      '&method=' + (method || 'GET') + '&url=' + encodeURIComponent(url);
+    fetch(q, { method: method === 'POST' ? 'POST' : 'GET', body: method === 'POST' ? data : undefined }).then(function (r) { return r.json(); }).then(function (j) {
+      if (j.error) { st.textContent = 'Error: ' + j.error; return; }
+      u.value = j.url; st.textContent = '';
+      home.style.display = 'none'; fr.style.display = 'block';
+      fr.srcdoc = j.html;
+    }).catch(function (e) { st.textContent = 'Error: ' + e.message; });
+  }
+  f.addEventListener('submit', function (e) { e.preventDefault(); var v = norm(u.value); if (v) load(v); });
+  window.addEventListener('message', function (e) {
+    var d = e.data; if (!d || !d.openproxy) return;
+    load(d.url, d.method, d.data);
+  });
+</script>
+</body>
+</html>
